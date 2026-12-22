@@ -785,26 +785,35 @@ public class HierarchyParserTests
         Assert.Single(nodes[2].Children);
     }
 
+    // Bit 0x01000000 hides a leaf. On a group its meaning is unknown, so the group stays visible.
     [Theory]
-    [InlineData(0, false)]
-    [InlineData(1, true)]
-    [InlineData(0x01000000, true)]
-    [InlineData(0x01040000, true)]
-    [InlineData(0x000C0000, false)]
-    [InlineData(0x00200000, false)]
-    public void Read_NodeFlags_MarkHiddenNodes(int flags, bool hidden)
+    [InlineData(0, false, false)]
+    [InlineData(1, true, true)]
+    [InlineData(0x01000000, false, true)]
+    [InlineData(0x01040000, false, true)]
+    [InlineData(0x000C0000, false, false)]
+    [InlineData(0x00200000, false, false)]
+    public void Read_NodeFlags_MarkHiddenNodes(int flags, bool groupHidden, bool leafHidden)
     {
         var w = Begin(n: 2);
-        w.New(53);
-        w.Str("Group");
-        Username(w, "G", "LcTestGroup");
-        w.Int(flags).Int(0).Int(0).Int(1);
+        FlaggedNode(w, 53, flags);
+        w.Int(1);
         Leaf(w, 0, _ => { });
-        Group(w, 0);
+        Group(w, 1);
+        FlaggedNode(w, 22, flags);
 
         var nodes = HierarchyParser.Read(End(w), "Model");
 
-        Assert.Equal([false, hidden, false, false], nodes.Select(n => n.IsHidden));
+        Assert.Equal([false, groupHidden, false, false, leafHidden], nodes.Select(n => n.IsHidden));
+    }
+
+    // Everything up to the attributes; a group still needs its child count.
+    private static void FlaggedNode(LcGraphWriter w, int classId, int flags)
+    {
+        w.New(classId);
+        w.Str("Flagged");
+        Username(w, "F", "LcTestFlagged");
+        w.Int(flags).Int(0).Int(0);
     }
 
     // The last light can end after 12 doubles whichever asset class it holds; the loader string in the trailer tells.

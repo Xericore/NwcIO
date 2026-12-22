@@ -8,7 +8,7 @@ All notable changes to the `NwcIO` library, the CLI and the `NwcIO.Scene` adapte
 
 - Read partitions whose last light holds a class-185 asset and ends after 12 doubles, instead of failing with `bytes pass the end of the data`.
 - Recognize the partition trailer of every `LcNwcLoaderPlugin:lcld*` loader, not only DWG, RVM and VUE. The declared length unit of these partitions is now read instead of staying unknown.
-- Set `NwcNode.IsHidden` for nodes with flag bit `0x01000000`, which Navisworks does not draw.
+- Set `NwcNode.IsHidden` for leaves with flag bit `0x01000000`, which IFC imports carry on opening elements and cutting geometry.
 
 ## [0.22.0] - 2026-12-19
 
