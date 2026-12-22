@@ -785,6 +785,28 @@ public class HierarchyParserTests
         Assert.Single(nodes[2].Children);
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(0x01000000, true)]
+    [InlineData(0x01040000, true)]
+    [InlineData(0x000C0000, false)]
+    [InlineData(0x00200000, false)]
+    public void Read_NodeFlags_MarkHiddenNodes(int flags, bool hidden)
+    {
+        var w = Begin(n: 2);
+        w.New(53);
+        w.Str("Group");
+        Username(w, "G", "LcTestGroup");
+        w.Int(flags).Int(0).Int(0).Int(1);
+        Leaf(w, 0, _ => { });
+        Group(w, 0);
+
+        var nodes = HierarchyParser.Read(End(w), "Model");
+
+        Assert.Equal([false, hidden, false, false], nodes.Select(n => n.IsHidden));
+    }
+
     // The last light can end after 12 doubles whichever asset class it holds; the loader string in the trailer tells.
     [Theory]
     [InlineData(12)]

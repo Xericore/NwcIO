@@ -20,6 +20,9 @@ internal static class HierarchyParser
     private const string Segment = "LcOpNwdLogicalHierarchy";
     private const string PropsSegment = "LcOaPartitionProps";
 
+    // Either node flag bit hides a node (docs/format-notes.md §2.2).
+    private const int HiddenFlags = 0x01000001;
+
     // Attribute bodies other than classes 86 and 31 are parsed and dropped.
     private static readonly object Dropped = new();
 
@@ -657,7 +660,7 @@ internal static class HierarchyParser
                     53 => "class-53 node username",
                     _ => "class-22 node username",
                 });
-            bool hidden = (_reader.ReadInt32() & 1) != 0;
+            bool hidden = (_reader.ReadInt32() & HiddenFlags) != 0;
             int x = _reader.ReadInt32();
             if (x < 0 || x > _guidCount)
             {
