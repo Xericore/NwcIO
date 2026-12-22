@@ -4,6 +4,11 @@ All notable changes to the `NwcIO` library, the CLI and the `NwcIO.Scene` adapte
 
 ## [Unreleased]
 
+### Fixed
+
+- Read partitions whose last light holds a class-185 asset and ends after 12 doubles, instead of failing with `bytes pass the end of the data`.
+- Recognize the partition trailer of every `LcNwcLoaderPlugin:lcld*` loader, not only DWG, RVM and VUE. The declared length unit of these partitions is now read instead of staying unknown.
+
 ## [0.22.0] - 2026-12-19
 
 ### Changed

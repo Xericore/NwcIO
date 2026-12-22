@@ -785,6 +785,35 @@ public class HierarchyParserTests
         Assert.Single(nodes[2].Children);
     }
 
+    // The last light can end after 12 doubles whichever asset class it holds; the loader string in the trailer tells.
+    [Theory]
+    [InlineData(12)]
+    [InlineData(13)]
+    public void Read_FinalAssetLight_EndsWhereTheTrailerStarts(int tailDoubles)
+    {
+        var w = Begin(n: 2);
+        Partition(w, "A", 0, _ => { }, loader: "LcNwcLoaderPlugin:lcldifc", lights:
+        [
+            p => PartitionLight(p, assetClass: 185, tailDoubles: 12),
+            p => PartitionLight(p, assetClass: 185, tailDoubles: tailDoubles),
+        ]);
+        Partition(w, "B", 1, p => Leaf(p, 0, _ => { }));
+
+        var nodes = HierarchyParser.Read(End(w), "Model");
+
+        Assert.Equal(["A", "B"], nodes[0].Children.Select(n => n.Name));
+        Assert.Single(nodes[2].Children);
+    }
+
+    [Fact]
+    public void Read_FinalLightWithoutAsset_StillNeedsThirteenDoubles()
+    {
+        var w = Partition(Begin(), "A", 0, _ => { }, loader: "LcNwcLoaderPlugin:lcldifc",
+            lights: [p => PartitionLight(p, tailDoubles: 12)]);
+
+        Assert.Throws<InvalidDataException>(() => HierarchyParser.Read(End(w), "Model"));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -1178,7 +1207,8 @@ public class HierarchyParserTests
     // A class-32 node named after its source file: an empty string, a class-53 body without attributes whose childCount children
     // the callback writes, then the trailer.
     internal static LcGraphWriter Partition(LcGraphWriter w, string name, int childCount, Action<LcGraphWriter> children,
-        int trailerTag = 2, Action<LcGraphWriter>[]? lights = null, bool shortTrailer = false, int trailerFlags = 1, int trailerWord = 0)
+        int trailerTag = 2, Action<LcGraphWriter>[]? lights = null, bool shortTrailer = false, int trailerFlags = 1, int trailerWord = 0,
+        string? loader = null)
     {
         w.New(32);
         w.Str("");
@@ -1194,7 +1224,7 @@ public class HierarchyParserTests
         }
 
         w.Double(0).Double(0).Double(0).Int(0);
-        w.Str(shortTrailer ? "lcodpdbx0" : "Loader").Int(448).Int(0).Int(1);
+        w.Str(loader ?? (shortTrailer ? "lcodpdbx0" : "Loader")).Int(448).Int(0).Int(1);
         w.Double(0).Double(0).Double(1).Double(0).Double(1).Double(0);
         w.Int(0).Str(null).Int(1).Str("dir/" + name);
         w.Double(0).Double(1).Double(double.Epsilon);

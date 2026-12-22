@@ -27,6 +27,18 @@ public class PartitionLengthUnitTests
         Assert.Equal(unit, NwcDocument.Open(input).LengthUnit);
     }
 
+    [Theory]
+    [InlineData("LcNwcLoaderPlugin:lcldifc", 2, NwcLengthUnit.Millimeters)]
+    [InlineData("LcNwcLoaderPlugin:lcldfeaifc", 3, NwcLengthUnit.Feet)]
+    [InlineData("LcNwcLoaderPlugin:lcld", 2, NwcLengthUnit.Unknown)]
+    [InlineData("LcNwcLoaderPlugin:other", 2, NwcLengthUnit.Unknown)]
+    [InlineData("LcNwcLoaderPlugin:lcldifc extra", 2, NwcLengthUnit.Unknown)]
+    public void Open_PartitionFromAnyLoaderPlugin_UsesDeclaredUnit(string loader, int code, NwcLengthUnit unit)
+    {
+        using var input = File(Partition(code, loader));
+        Assert.Equal(unit, NwcDocument.Open(input).LengthUnit);
+    }
+
     [Fact]
     public void Open_ExplicitUnit_OverridesThePartition()
     {

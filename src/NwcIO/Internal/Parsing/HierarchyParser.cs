@@ -248,18 +248,17 @@ internal static class HierarchyParser
             return false;
         }
 
+        // Every file loader has its own suffix after one of the two prefixes.
         var name = data.Slice(sizeof(int), length);
-        if (name.SequenceEqual("LcNwcLoaderPlugin:lclddwg"u8) || name.SequenceEqual("LcNwcLoaderPlugin:lcldrvm"u8)
-            || name.SequenceEqual("LcNwcLoaderPlugin:lcldvue"u8))
-        {
-            return true;
-        }
-
-        if (!name.StartsWith("lcodp"u8))
+        var pluginPrefix = "LcNwcLoaderPlugin:lcld"u8;
+        var suffix = name.StartsWith("lcodp"u8) ? name[5..]
+            : name.StartsWith(pluginPrefix) ? name[pluginPrefix.Length..]
+            : default;
+        if (suffix.IsEmpty)
         {
             return false;
         }
-        foreach (byte value in name[5..])
+        foreach (byte value in suffix)
         {
             if (!char.IsAsciiLetterOrDigit((char)value) && value != (byte)'_')
             {
@@ -871,23 +870,23 @@ internal static class HierarchyParser
                 ReadLightAsset();
             }
 
-            ReadLightValues(hasAsset, legacyAsset, hasFollowingLight);
+            ReadLightValues(hasAsset, hasFollowingLight);
             return Dropped;
         }
 
         private void ReadLightAsset() =>
             _reader.ReadPointer(NodeAssetClasses, _readBody, allowNull: false, allowBackReference: false, slot: "class-27 asset");
 
-        private void ReadLightValues(bool hasAsset, bool legacyAsset, bool hasFollowingLight)
+        private void ReadLightValues(bool hasAsset, bool hasFollowingLight)
         {
             SkipDoubles(12);
-            // A final legacy light can also be short. The partition trailer has three doubles
+            // A final light with an asset can also be short. The partition trailer has three doubles
             // and a word before its loader string. Check that exact boundary without consuming it.
             const int loaderOffset = 3 * sizeof(double) + sizeof(int);
-            bool shortLight = hasFollowingLight
-                ? hasAsset && NextIsAssetLight(_reader)
-                : legacyAsset && _reader.Remaining.Length >= loaderOffset
-                    && StartsWithPartitionLoader(_reader.Remaining[loaderOffset..]);
+            bool shortLight = hasAsset && (hasFollowingLight
+                ? NextIsAssetLight(_reader)
+                : _reader.Remaining.Length >= loaderOffset
+                    && StartsWithPartitionLoader(_reader.Remaining[loaderOffset..]));
             if (!shortLight)
             {
                 _reader.ReadDouble();
