@@ -4,6 +4,10 @@ All notable changes to the `NwcIO` library, the CLI and the `NwcIO.Scene` adapte
 
 ## [Unreleased]
 
+### Added
+
+- `NwcReaderOptions.ReadMaterialAppearances` keeps the stored Autodesk appearance of a material as JSON in `NwcMaterial.AppearanceJson`. It is off by default.
+
 ### Fixed
 
 - Read partitions whose last light holds a class-185 asset and ends after 12 doubles, instead of failing with `bytes pass the end of the data`.

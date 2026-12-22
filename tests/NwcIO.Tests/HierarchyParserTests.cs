@@ -286,7 +286,7 @@ public class HierarchyParserTests
             w.Str(null).Int(0).Int(0).Int(2);
             PropertyTab(w, 1);
         });
-        var table = new SharedNodeTable(shared.ToArray(), readTextures: false);
+        var table = new SharedNodeTable(shared.ToArray(), readAssets: false);
 
         var nodes = HierarchyParser.Read(hierarchy, "Model", sharedNodes: table);
 
@@ -882,7 +882,7 @@ public class HierarchyParserTests
         table.New(185);
         table.Str("{}").Str(null).Int(0);
 
-        var nodes = HierarchyParser.Read(End(w), "Model", sharedNodes: new SharedNodeTable(table.ToArray(), readTextures: false));
+        var nodes = HierarchyParser.Read(End(w), "Model", sharedNodes: new SharedNodeTable(table.ToArray(), readAssets: false));
 
         Assert.Equal("A", Assert.Single(nodes[0].Children).Name);
     }

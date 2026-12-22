@@ -30,6 +30,13 @@ public sealed class NwcReaderOptions
     /// <summary>Extract materials, RGBA colors, and surface parameters (default: true).</summary>
     public bool ReadMaterials { get; set; } = true;
 
+    /// <summary>
+    /// Keep the stored Autodesk appearance of each material in <see cref="Model.NwcMaterial.AppearanceJson"/> (default: false).
+    /// Materials are then listed once per stored appearance. Needs <see cref="ReadMaterials"/> and
+    /// <see cref="ReadMeshes"/>, and a model file read through its DbCache directory.
+    /// </summary>
+    public bool ReadMaterialAppearances { get; set; }
+
     /// <summary>Parse saved viewpoints and camera orientation records (default: true).</summary>
     public bool ReadSavedViewpoints { get; set; } = true;
 

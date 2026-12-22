@@ -24,7 +24,7 @@ internal readonly record struct Fragment(
 /// The class-54 diffuse colour (floats 3, 4, 5) and transparency (float 13) of a fragment's appearance (docs/format-notes.md §2.4).
 /// <paramref name="NoMaterial"/> marks an appearance whose flags omit the class-54 material; its colour fields are then zero.
 /// </summary>
-internal readonly record struct FragmentLook(float R, float G, float B, float Transparency, string? DiffuseTexturePath = null,
+internal readonly record struct FragmentLook(float R, float G, float B, float Transparency, MaterialAsset? Asset = null,
     bool NoMaterial = false);
 
 /// <summary>Strict reader of the <c>LcOpNwdFragments</c> object graph (docs/format-notes.md §2.2, §2.4).</summary>
@@ -46,7 +46,7 @@ internal static class FragmentParser
     private static ReadOnlySpan<int> GeometryClasses => [93];
 
     /// <param name="formatVersion">The container's format version, which selects the class-55 override bits; null for current files.</param>
-    public static Fragment[] Read(byte[] data, SharedNodeTable? sharedNodes = null, bool readTextures = false, bool compact = false,
+    public static Fragment[] Read(byte[] data, SharedNodeTable? sharedNodes = null, bool readAssets = false, bool compact = false,
         int? formatVersion = null)
     {
         bool paddedCount = data.Length >= 16 && BinaryPrimitives.ReadInt32LittleEndian(data.AsSpan(4)) == 0 &&
@@ -54,7 +54,7 @@ internal static class FragmentParser
         var reader = new LcObjectReader(data, Segment);
         try
         {
-            return new Parser(reader, sharedNodes, readTextures, formatVersion ?? int.MaxValue, legacyTrailers: false)
+            return new Parser(reader, sharedNodes, readAssets, formatVersion ?? int.MaxValue, legacyTrailers: false)
                 .ReadStream(paddedCount, compact);
         }
         catch (InvalidDataException flagRuleError)
@@ -63,7 +63,7 @@ internal static class FragmentParser
             var legacy = new LcObjectReader(data, Segment);
             try
             {
-                return new Parser(legacy, sharedNodes, readTextures, formatVersion ?? int.MaxValue, legacyTrailers: true)
+                return new Parser(legacy, sharedNodes, readAssets, formatVersion ?? int.MaxValue, legacyTrailers: true)
                     .ReadStream(paddedCount, compact);
             }
             catch (InvalidDataException) when (legacy.Position <= reader.Position)
@@ -86,16 +86,16 @@ internal static class FragmentParser
         private readonly LcObjectReader _reader;
         private readonly Func<int, object> _readBody;
         private readonly SharedNodeTable? _sharedNodes;
-        private readonly bool _readTextures;
+        private readonly bool _readAssets;
         private readonly int _formatVersion;
         private readonly bool _legacyTrailers;
 
-        public Parser(LcObjectReader reader, SharedNodeTable? sharedNodes, bool readTextures, int formatVersion, bool legacyTrailers)
+        public Parser(LcObjectReader reader, SharedNodeTable? sharedNodes, bool readAssets, int formatVersion, bool legacyTrailers)
         {
             _reader = reader;
             _readBody = ReadBody;
             _sharedNodes = sharedNodes;
-            _readTextures = readTextures;
+            _readAssets = readAssets;
             _formatVersion = formatVersion;
             _legacyTrailers = legacyTrailers;
         }
@@ -126,7 +126,7 @@ internal static class FragmentParser
             93 => ReadGeometry(),
             182 => LegacyAppearanceAssetParser.ReadAsset(_reader, _readBody),
             183 => LegacyAppearanceAssetParser.ReadSchema(_reader, _readBody),
-            185 => HierarchyParser.ReadMaterialJson(_reader, _readTextures),
+            185 => HierarchyParser.ReadMaterialJson(_reader, _readAssets),
             _ => throw new InvalidOperationException($"class {classId} has no body reader"),
         };
 
@@ -222,7 +222,7 @@ internal static class FragmentParser
                 : new FragmentLook(0, 0, 0, 0, NoMaterial: true);
             if ((flags & 32) != 0)
             {
-                look = look with { DiffuseTexturePath = ReadAppearanceAsset(out _) };
+                look = look with { Asset = ReadAppearanceAsset(out _) };
             }
 
             // The override values are consumed; their meaning is not documented.
@@ -248,7 +248,7 @@ internal static class FragmentParser
             var look = (FragmentLook)_reader.ReadPointer(MaterialClasses, _readBody, allowNull: false)!;
             if ((flags & 32) == 0) return look;
 
-            string? texturePath = ReadAppearanceAsset(out bool newInlineAsset);
+            var asset = ReadAppearanceAsset(out bool newInlineAsset);
             if (flags == 0x71 && _reader.ReadInt32() != 0)
             {
                 throw _reader.Fail("appearance flag 0x71 has a nonzero trailing word");
@@ -261,21 +261,21 @@ internal static class FragmentParser
                 _reader.ReadInt32();
             }
 
-            return look with { DiffuseTexturePath = texturePath };
+            return look with { Asset = asset };
         }
 
         // The material-asset slot: a class-182 or class-185 pointer, null, or a shared index into LcOpSharedNodes.
-        private string? ReadAppearanceAsset(out bool newInlineAsset)
+        private MaterialAsset? ReadAppearanceAsset(out bool newInlineAsset)
         {
             newInlineAsset = false;
-            string? texturePath = null;
-            if (_reader.NextIsPointer(182) || _sharedNodes?.TryReadMaterial(_reader, out texturePath) != true)
+            MaterialAsset? asset = null;
+            if (_reader.NextIsPointer(182) || _sharedNodes?.TryReadMaterial(_reader, out asset) != true)
             {
                 newInlineAsset = _reader.PeekInt32() == _reader.Next;
-                texturePath = _reader.ReadPointer(ExtraClasses, _readBody) as string;
+                asset = _reader.ReadPointer(ExtraClasses, _readBody) as MaterialAsset;
             }
 
-            return texturePath;
+            return asset;
         }
 
         // Class 54: 14 x f32: ambient 0-2, diffuse 3-5, specular 6-8, emissive 9-11, shininess 12, transparency 13.

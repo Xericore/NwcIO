@@ -137,6 +137,46 @@ public class AppearanceMaterialTests
         return copy;
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Open_MaterialAppearance_IsReadOnRequest(bool requested)
+    {
+        const string first = """{"userassets":["a"],"materials":{"a":{"definition":"WallPaint"}}}""";
+        const string second = """{"userassets":["b"],"materials":{"b":{"definition":"Metal"}}}""";
+        TreeNode[] tree = [new("G", "LcRevitLayer", Children: [new("A", "LcRevitSolid"), new("B", "LcRevitSolid"), new("C", "LcRevitSolid"), new("D", "LcRevitSolid")])];
+        Frag[] fragments =
+        [
+            Quad(2, Grey with { MaterialJson = first }),
+            Quad(3, sharesLookOf: 0),
+            Quad(4, Grey with { MaterialJson = second }),
+            Quad(5, Grey),
+        ];
+
+        var doc = Open(tree, fragments, new() { ReadMaterialAppearances = requested });
+
+        string?[] expected = requested ? [first, first, second, null] : [null, null, null, null];
+        Assert.Equal(expected, doc.Meshes.Select(m => m.Material!.AppearanceJson));
+        Assert.Equal(requested ? 3 : 1, doc.Materials.Count);
+        Assert.Same(doc.Meshes[0].Material, doc.Meshes[1].Material);
+    }
+
+    [Fact]
+    public void Open_SharedMaterialAppearance_IsReadOnRequest()
+    {
+        const string json = """{"userassets":[],"materials":{}}""";
+        var shared = new LcGraphWriter().Int(3).Int(0).Int(0);
+        shared.New(185);
+        shared.Str(json).Str(null).Int(0);
+        var file = SyntheticNwcFile.Build(SyntheticTree.Write(1, [new("G", "LcRevitLayer", Children: [new("A", "LcRevitSolid")])]).Hierarchy,
+            SyntheticFragments.Build(Quad(2, Grey with { SharedMaterial = 2 })), [FormatVectors.R1], [120],
+            extraStreams: [("LcOpSharedNodes", shared.ToArray())]);
+
+        var doc = NwcDocument.Open(new MemoryStream(file), new() { ReadMaterialAppearances = true });
+
+        Assert.Equal(json, Assert.Single(doc.Meshes).Material!.AppearanceJson);
+    }
+
     private static NwcDocument Open(TreeNode[] top, Frag[] frags, NwcReaderOptions? o = null) => NwcDocument.Open(
         new MemoryStream(SyntheticNwcFile.Build(SyntheticTree.Write(1, top).Hierarchy, SyntheticFragments.Build(frags), [FormatVectors.R1], [120])), o);
 

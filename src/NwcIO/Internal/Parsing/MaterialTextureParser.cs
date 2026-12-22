@@ -3,6 +3,15 @@ using NwcIO.Model;
 
 namespace NwcIO.Internal.Parsing;
 
+/// <summary>A class-185 material asset. Fragments that refer to one stored asset share the instance.</summary>
+internal sealed class MaterialAsset(string json)
+{
+    public string Json { get; } = json;
+
+    /// <summary>Path of the Generic diffuse image, or null.</summary>
+    public string? DiffuseTexturePath { get; } = MaterialTextureParser.ReadDiffusePath(json);
+}
+
 internal static class MaterialTextureParser
 {
     public static string? ReadDiffusePath(string? json)

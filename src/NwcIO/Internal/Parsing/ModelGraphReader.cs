@@ -175,9 +175,9 @@ internal static class ModelGraphReader
             ? ReadGuidStore(await segments.GuidStore.GetDataAsync().ConfigureAwait(false))
             : [];
         bool readGeometry = (options.ReadMeshes || options.ReadTransforms) && (segments.Toc is not null || segments.Fragments is not null);
-        bool readTextures = options.ReadMeshes && options.ReadMaterials;
+        bool readAssets = options.ReadMeshes && options.ReadMaterials;
         var sharedNodes = segments.SharedNodes is not null && ((options.BuildSceneTree && segments.Hierarchy is not null) || readGeometry)
-            ? new SharedNodeTable(await segments.SharedNodes.GetDataAsync().ConfigureAwait(false), readTextures)
+            ? new SharedNodeTable(await segments.SharedNodes.GetDataAsync().ConfigureAwait(false), readAssets)
             : null;
         IReadOnlyList<NwcNode>? preorder = null;
         if (options.BuildSceneTree)
@@ -191,7 +191,7 @@ internal static class ModelGraphReader
         var meshes = new List<NwcMesh>();
         var transforms = new List<NwcTransform>();
         var materials = new List<NwcMaterial>();
-        var materialsByKey = new Dictionary<(string, byte, byte, byte, byte, NwcXRef?, bool), NwcMaterial>();
+        var materialsByKey = new Dictionary<(string, byte, byte, byte, byte, NwcXRef?, bool, MaterialAsset?), NwcMaterial>();
         var references = MaterialTextureParser.Index(xRefs);
         int pointCloudReferences = 0;
         if (readGeometry)
@@ -205,7 +205,7 @@ internal static class ModelGraphReader
             var (records, compact) = await GeometrySegmentReader.ReadAsync(segments.GeometryChunks, segments.Toc, cancellationToken,
                 allowCompact: segments.Hierarchy is null && segments.Fragments is not null, segments.FormatVersion).ConfigureAwait(false);
             Fragment[] fragments = segments.Fragments is null ? [] : FragmentParser.Read(await segments.Fragments.GetDataAsync().ConfigureAwait(false),
-                sharedNodes, readTextures, compact, segments.FormatVersion);
+                sharedNodes, readAssets, compact, segments.FormatVersion);
             CheckLinks(fragments, records, compact ? null : preorder, compact);
             object? elementKey = null;
             int? keptSeq = null;
@@ -269,8 +269,9 @@ internal static class ModelGraphReader
                         ElementKey = elementKey,
 
                         Material = options.ReadMaterials && (compact || leaf is not null || fragment.Look.NoMaterial
-                            || fragment.Look.DiffuseTexturePath is not null)
-                            ? MaterialOf(leaf?.MaterialName, fragment.Look, references, materialsByKey, materials) : null,
+                            || fragment.Look.Asset?.DiffuseTexturePath is not null
+                            || (options.ReadMaterialAppearances && fragment.Look.Asset is not null))
+                            ? MaterialOf(leaf?.MaterialName, fragment.Look, references, materialsByKey, materials, options.ReadMaterialAppearances) : null,
                     };
                     meshes.Add(mesh);
                     if (leaf is not null)
@@ -285,20 +286,20 @@ internal static class ModelGraphReader
         return new ModelGraph(preorder?[0], meshes, transforms, guids, materials, pointCloudReferences);
     }
 
-    // One material per distinct (name, RGBA bytes, texture, inferred), its id the order of first use. Shininess has no defined
+    // One material per distinct (name, RGBA bytes, texture, inferred) and, when kept, stored appearance, its id the order of first use. Shininess has no defined
     // PBR equivalent, so Roughness and Metallic keep their defaults. An appearance without a class-54 material takes the
     // neutral fallback colour, marked as inferred.
     private static NwcMaterial MaterialOf(
         string? name, FragmentLook look, Dictionary<string, NwcXRef> references,
-        Dictionary<(string, byte, byte, byte, byte, NwcXRef?, bool), NwcMaterial> byKey, List<NwcMaterial> materials)
+        Dictionary<(string, byte, byte, byte, byte, NwcXRef?, bool, MaterialAsset?), NwcMaterial> byKey, List<NwcMaterial> materials, bool keepAppearance)
     {
         var neutral = MaterialParser.NeutralColor;
         var (r, g, b, a) = look.NoMaterial
             ? (Byte(neutral.R), Byte(neutral.G), Byte(neutral.B), Byte(neutral.A))
             : (Byte(look.R), Byte(look.G), Byte(look.B), Byte(1.0 - look.Transparency));
-        (string Name, byte R, byte G, byte B, byte A, NwcXRef? Texture, bool Inferred) key =
+        (string Name, byte R, byte G, byte B, byte A, NwcXRef? Texture, bool Inferred, MaterialAsset? Asset) key =
             (string.IsNullOrEmpty(name) ? "Default" : name, r, g, b, a,
-                MaterialTextureParser.Resolve(look.DiffuseTexturePath, references), look.NoMaterial);
+                MaterialTextureParser.Resolve(look.Asset?.DiffuseTexturePath, references), look.NoMaterial, keepAppearance ? look.Asset : null);
         if (!byKey.TryGetValue(key, out var material))
         {
             material = new NwcMaterial
@@ -308,6 +309,7 @@ internal static class ModelGraphReader
                 Color = new RgbaColor(key.R / 255f, key.G / 255f, key.B / 255f, key.A / 255f),
                 DiffuseTexture = key.Texture,
                 IsInferred = key.Inferred,
+                AppearanceJson = key.Asset?.Json,
             };
             byKey.Add(key, material);
             materials.Add(material);

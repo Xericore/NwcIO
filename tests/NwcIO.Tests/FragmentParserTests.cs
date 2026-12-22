@@ -135,7 +135,7 @@ public class FragmentParserTests
         var shared = new LcGraphWriter().Int(3).Null().Null();
         shared.New(185);
         shared.Str(null).Str(null).Int(0);
-        var table = new SharedNodeTable(shared.ToArray(), readTextures: false);
+        var table = new SharedNodeTable(shared.ToArray(), readAssets: false);
 
         string variant = useSharedAsset ? "sharedAsset" : "extra185";
         Assert.Equal(FragmentParser.Read(FormatVectors.F1), FragmentParser.Read(BuildF1(variant, flags, trailer), table));
@@ -221,7 +221,7 @@ public class FragmentParserTests
     {
         var shared = new LcGraphWriter().Int(110);
         for (int i = 0; i < 110; i++) shared.Null();
-        var table = new SharedNodeTable(shared.ToArray(), readTextures: false);
+        var table = new SharedNodeTable(shared.ToArray(), readAssets: false);
 
         Assert.Equal(FragmentParser.Read(FormatVectors.F1), FragmentParser.Read(BuildF1("extra182"), table));
     }

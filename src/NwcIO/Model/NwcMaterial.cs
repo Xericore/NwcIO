@@ -15,6 +15,12 @@ public sealed class NwcMaterial
     /// <summary>Optional diffuse image reference. The remapped path takes precedence over the original.</summary>
     public NwcXRef? DiffuseTexture { get; set; }
 
+    /// <summary>
+    /// The stored Autodesk appearance (a class-185 material asset) as JSON; null when the file has none for this material or
+    /// <see cref="NwcReaderOptions.ReadMaterialAppearances"/> is off. Its colours can differ from <see cref="Color"/>.
+    /// </summary>
+    public string? AppearanceJson { get; init; }
+
     /// <summary>PBR metallic factor [0.0 .. 1.0].</summary>
     public float Metallic { get; set; } = 0.1f;
 

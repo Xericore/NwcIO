@@ -3,17 +3,17 @@ using System.Buffers.Binary;
 namespace NwcIO.Internal.Parsing;
 
 /// <summary>Material and font objects referenced by index across model streams.</summary>
-internal sealed class SharedNodeTable(byte[] data, bool readTextures)
+internal sealed class SharedNodeTable(byte[] data, bool readAssets)
 {
-    private sealed record Entry(int ClassId, string? Texture);
+    private sealed record Entry(int ClassId, MaterialAsset? Asset);
     private Entry?[]? _entries;
     private static ReadOnlySpan<int> Classes => [102, 185];
 
     public bool HasIndex(int index) => BinaryPrimitives.TryReadInt32LittleEndian(data, out int count) && index >= 0 && index < count;
 
-    public bool TryReadMaterial(LcObjectReader reader, out string? texture)
+    public bool TryReadMaterial(LcObjectReader reader, out MaterialAsset? asset)
     {
-        texture = null;
+        asset = null;
         int index = reader.PeekInt32();
         if (index < 2 || reader.NextIsPointer(185))
         {
@@ -39,7 +39,7 @@ internal sealed class SharedNodeTable(byte[] data, bool readTextures)
             throw reader.Fail($"material shared index {index} refers to class {entry.ClassId}");
         }
 
-        texture = entry?.Texture;
+        asset = entry?.Asset;
         return true;
     }
 
@@ -50,7 +50,7 @@ internal sealed class SharedNodeTable(byte[] data, bool readTextures)
         for (int i = 0; i < entries.Length; i++)
         {
             entries[i] = (Entry?)reader.ReadPointer(Classes, cls => cls == 185
-                ? new Entry(cls, HierarchyParser.ReadMaterialJson(reader, readTextures) as string)
+                ? new Entry(cls, HierarchyParser.ReadMaterialJson(reader, readAssets) as MaterialAsset)
                 : ReadFont(reader));
         }
 
