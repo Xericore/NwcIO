@@ -3,6 +3,7 @@ using System.Collections;
 using System.Runtime.ExceptionServices;
 using NwcIO.Internal.Container;
 using NwcIO.Model;
+using NwcIO.Model.Sectioning;
 
 namespace NwcIO.Internal.Parsing;
 
@@ -163,6 +164,30 @@ internal static class ModelGraphReader
             // This optional metadata must not turn readable geometry into an error or imply a unit.
             return NwcLengthUnit.Unknown;
         }
+    }
+
+    /// <returns>The section of the current view, or null when the file stores no current view.</returns>
+    /// <exception cref="InvalidDataException">The file has no DbCache directory, or the stored view has an unknown layout.</exception>
+    public static async ValueTask<NwcViewSection?> ReadCurrentViewSectionAsync(NwcContainer container, ModelSegments? segments)
+    {
+        const string name = "LcOpCurrentViewElement";
+        if (segments is null)
+        {
+            throw new InvalidDataException("the file is not read through a DbCache directory");
+        }
+
+        NwcDbCacheEntry? view = null;
+        foreach (var entry in segments.Directory.Entries)
+        {
+            if (entry.Name.AsSpan(entry.Name.LastIndexOf('\\') + 1).SequenceEqual(name))
+            {
+                view = Once(view, entry, name);
+            }
+        }
+
+        return view is null
+            ? null
+            : ViewSectionParser.Parse(await SingleStream(container.Streams, view, name).GetDataAsync().ConfigureAwait(false));
     }
 
     /// <summary>The tree first, so a tree that cannot be read fails before any geometry work; then geometry, fragments and links.</summary>

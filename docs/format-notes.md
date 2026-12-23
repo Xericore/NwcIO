@@ -344,4 +344,12 @@ PAD8      := one zero int32 if the cursor (from stream start) is 4 mod 8, else n
   - Serialized into glTF 2.0 `cameras` array with perspective projection and vertical field of view (`yfov = FieldOfView * π / 180`, i.e. the camera's vertical FOV in degrees converted straight to radians, falling back to 1.04719755 rad ≈ 60° when not positive; no horizontal-to-vertical conversion is applied — `aspectRatio` is written separately).
   - Placed as camera scene nodes with `translation` ($\vec{P}$) and `rotation` ($Q$).
   - Exported to buildingSMART BCF 2.1 archives with `PerspectiveCamera` and `OrthogonalCamera` visualization blocks.
+- **Section of the current view**: the `LcOpCurrentViewElement` segment is one zlib stream with `(0, 0)`. It holds camera and navigation fields of varying length and ends in the section, 632 bytes long and aligned to 8:
+
+  ```text
+  SECTION := [int32 6] PLANE{6} [int32 linked] [int32 current plane] 6 x f64 range [int32 mode] [int32 enabled] 6 x f64 box 4 x f64 rotation
+  PLANE   := [int32 enabled] [int32 alignment] PAD8 3 x f64 position 3 x f64 normal 3 x f64 second axis
+  ```
+
+  A plane goes through `position` and keeps the side its unit `normal` points to. `mode` is `0` when the planes are in use; `1` for the box is inferred, and so are the names `linked`, `current plane` and `range`. An unused range or box is stored as `1, 1, 1` to `0, 0, 0`. The reader rejects any other count, switch, mode or length and any normal that is not a unit vector.
 - **Viewpoint id and unparsed fields**: Records store no viewpoint id: the 24 bytes before every tag are zero. The int after tag 517 is the projection and is decoded (`1` orthographic, `0` perspective). The double 64 bytes after the 8-aligned start of the camera block is the field of view in radians for perspective views and the view height for orthographic ones; NwcIO still does not decode it and defaults to 60°.

@@ -81,6 +81,12 @@ public sealed partial class NwcDocument
     /// <summary>Saved viewpoints and camera views extracted from container viewpoint streams.</summary>
     public IReadOnlyList<NwcSavedViewpoint> SavedViewpoints { get; }
 
+    /// <summary>
+    /// Section of the view the document opens with. Null without <see cref="NwcReaderOptions.ReadCurrentViewSection"/>, when the
+    /// file stores no current view, or when its section could not be read (see <see cref="Diagnostics"/>).
+    /// </summary>
+    public Model.Sectioning.NwcViewSection? CurrentViewSection { get; set; }
+
     /// <summary>Selection Sets and Search Sets defined in the document.</summary>
     public IReadOnlyList<Model.Sets.NwcSetItem> SelectionSets { get; }
 
@@ -337,6 +343,22 @@ public sealed partial class NwcDocument
             }
         }
 
+        Model.Sectioning.NwcViewSection? currentViewSection = null;
+        if (options.ReadCurrentViewSection)
+        {
+            try
+            {
+                currentViewSection = await ModelGraphReader.ReadCurrentViewSectionAsync(container, segments).ConfigureAwait(false);
+            }
+            catch (InvalidDataException error)
+            {
+                diagnostics.Add(new NwcDiagnostic(
+                    NwcDiagnosticSeverity.Warning,
+                    "current-view-section-skipped",
+                    $"The section of the current view was not read: {error.Message}."));
+            }
+        }
+
         var selectionSets = new List<Model.Sets.NwcSetItem>();
         if (options.ReadSelectionSets)
         {
@@ -393,6 +415,7 @@ public sealed partial class NwcDocument
         progress?.Report(new NwcProgress("open", 1, 1));
         var document = new NwcDocument(fileInfo, records, guids, transforms, meshes, materials, rootNode, xRefs, dbCache, savedViewpoints, selectionSets, timeLiner, container);
         document.Diagnostics = diagnostics;
+        document.CurrentViewSection = currentViewSection;
 
         return document;
     }

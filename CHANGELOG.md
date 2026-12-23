@@ -7,6 +7,7 @@ All notable changes to the `NwcIO` library, the CLI and the `NwcIO.Scene` adapte
 ### Added
 
 - `NwcReaderOptions.ReadMaterialAppearances` keeps the stored Autodesk appearance of a material as JSON in `NwcMaterial.AppearanceJson`. It is off by default.
+- `NwcReaderOptions.ReadCurrentViewSection` reads the section of the view a model file opens with into `NwcDocument.CurrentViewSection`: whether it is enabled, whether planes or the box define it, and the six planes. The box is not exposed yet. A section that cannot be read gives the new warning `current-view-section-skipped`. It is off by default.
 
 ### Fixed
 

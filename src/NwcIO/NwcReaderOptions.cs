@@ -40,6 +40,13 @@ public sealed class NwcReaderOptions
     /// <summary>Parse saved viewpoints and camera orientation records (default: true).</summary>
     public bool ReadSavedViewpoints { get; set; } = true;
 
+    /// <summary>
+    /// Read the section of the current view into <see cref="NwcDocument.CurrentViewSection"/> (default: false). Needs a model
+    /// file read through its DbCache directory. A section that cannot be read gives the diagnostic
+    /// <c>current-view-section-skipped</c>.
+    /// </summary>
+    public bool ReadCurrentViewSection { get; set; }
+
     /// <summary>Parse selection sets and search sets (default: true).</summary>
     public bool ReadSelectionSets { get; set; } = true;
 
